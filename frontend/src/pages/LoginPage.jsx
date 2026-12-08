@@ -2,33 +2,53 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import API_URL from "../api";
 
 function LoginPage() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [role, setRole] = useState("patient");
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
 
     const { login } = useAuth();
     const navigate = useNavigate();
 
-    function handleLogin(e) {
+    async function handleLogin(e) {
         e.preventDefault();
 
-        if (!email || !password) {
-            alert("Please enter email and password");
-            return;
+        setLoading(true);
+        setError("");
+
+        try {
+            const response = await fetch(
+                `${API_URL}/api/v1/auth/login`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ email, password })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Login failed");
+            }
+
+            login(data.user, data.token);
+
+            navigate(
+                data.user.role === "doctor" ? "/doctor" : "/book",
+                { replace: true }
+            );
+
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setLoading(false);
         }
-
-        const user = {
-            name: email.split("@")[0],
-            email,
-            role
-        };
-
-        // Temporary demo token for Task 1
-        login(user, "demo-token");
-
-        navigate(role === "doctor" ? "/doctor" : "/book");
     }
 
     return (
@@ -52,16 +72,12 @@ function LoginPage() {
                     required
                 />
 
-                <select
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                >
-                    <option value="patient">Patient</option>
-                    <option value="doctor">Doctor</option>
-                </select>
-
-                <button type="submit">Login</button>
+                <button type="submit" disabled={loading}>
+                    {loading ? "Logging in..." : "Login"}
+                </button>
             </form>
+
+            {error && <p style={{ color: "red" }}>{error}</p>}
         </div>
     );
 }
